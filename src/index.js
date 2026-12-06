@@ -17,7 +17,7 @@ export default {
       const punten = Array.isArray(body.coordinates) ? body.coordinates : [];
       if (punten.length < 2 || punten.length > 25) return json({ error: "Geef 2 tot 25 punten" }, 400);
 
-      const ors = await fetch(`https://api.openrouteservice.org/v2/directions/${profiel}/geojson`, {
+      const ors = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${profiel}/geojson`, {
         method: "POST",
         headers: { "Authorization": env.ORS_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ coordinates: punten, elevation: true, instructions: false })
