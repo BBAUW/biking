@@ -1,9 +1,9 @@
-# Biking
+# Kronkel (biking)
 
-Fietsroute-website (testversie), gehost als Cloudflare Worker.
+AI-fietsrouteplanner (testversie), gehost als Cloudflare Worker.
 
-- `public/` – de website (kaart + routeplanner, MapLibre + OpenFreeMap)
-- `src/index.js` – Worker: serveert de site en stuurt `/api/route` door naar OpenRouteService
-- `wrangler.jsonc` – Cloudflare-configuratie
+- `public/index.html` – de website: kaart, AI-chat en handmatige routeplanner
+- `src/index.js` – Worker: `/api/chat` (AI via Workers AI) en `/api/route` (OpenRouteService)
+- `wrangler.jsonc` – Cloudflare-configuratie (assets + AI-koppeling)
 
-De OpenRouteService-sleutel staat als geheim `ORS_KEY` in Cloudflare (Worker → Settings → Variables and Secrets), niet in de code.
+De OpenRouteService-sleutel staat als geheim `ORS_KEY` in Cloudflare, niet in de code.

@@ -1,179 +1,329 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Biking – routeplanner</title>
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <style>
-    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
-    #map { position: absolute; inset: 0; }
-    #paneel {
-      position: absolute; top: 12px; left: 12px; z-index: 1; width: 260px;
-      background: white; padding: 14px 16px; border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(0,0,0,.18);
-    }
-    h1 { margin: 0 0 4px; font-size: 18px; }
-    .hint { margin: 0 0 12px; font-size: 13px; color: #555; }
-    label { font-size: 13px; color: #333; }
-    select { width: 100%; margin: 4px 0 12px; padding: 6px; font-size: 14px; }
-    .stats { display: flex; gap: 12px; margin-bottom: 12px; }
-    .stat { flex: 1; background: #f3f5f7; border-radius: 8px; padding: 8px; text-align: center; }
-    .stat b { display: block; font-size: 18px; }
-    .stat span { font-size: 12px; color: #666; }
-    .knoppen { display: flex; gap: 8px; }
-    button { flex: 1; padding: 8px; font-size: 14px; border-radius: 8px; border: 1px solid #ccc; background: white; cursor: pointer; }
-    button.primair { background: #1f7a4d; color: white; border-color: #1f7a4d; }
-    button:disabled { opacity: .45; cursor: default; }
-    #melding { font-size: 13px; color: #b3261e; min-height: 16px; margin-top: 8px; }
-    @media (max-width: 600px) {
-      #paneel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronkel – AI-routeplanner</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--green:#1f8a5b;--green-d:#14613f;--green-l:#e8f5ee;--ink:#1d2b24;--mut:#6b7a72;--line:#e3e8e5;--pink:#e5245e;--tip:#fff4d6;--tip-b:#f3e2b0;--bg:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink)}
+#map{position:fixed;inset:0;z-index:0;background:#aad3df}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#areaBtn{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:500;display:flex;align-items:center;gap:8px;background:#fff;border:0;border-radius:999px;padding:11px 22px;color:var(--green);font-weight:600;font-size:15px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+#areaBtn:hover{background:var(--green-l)}
+
+#panel{position:fixed;top:68px;left:14px;bottom:68px;width:404px;max-width:calc(100vw - 28px);z-index:600;background:rgba(255,255,255,.97);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.15);display:flex;flex-direction:column;overflow:hidden;transition:transform .25s ease}
+#panel.hidden{transform:translateX(calc(-100% - 30px))}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.icon-btn{background:none;border:0;padding:6px;border-radius:8px;color:var(--ink);display:grid;place-items:center}
+.icon-btn:hover{background:#f1f4f2}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:21px;letter-spacing:-.5px}
+.brand .dot{color:var(--pink)}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--green);display:grid;place-items:center}
+.top .sp{flex:1}
+.new{display:flex;align-items:center;gap:6px;background:none;border:0;font-size:13px;font-weight:500;padding:6px 8px;border-radius:8px;color:var(--ink)}
+.new:hover{background:#f1f4f2}
+.avatar{width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+
+.body{flex:1;overflow-y:auto;padding:10px 26px 14px;display:flex;flex-direction:column}
+.eyebrow{text-align:center;color:var(--green);font-weight:700;font-size:12.5px;letter-spacing:1.2px;margin:2px 0 14px}
+.hero{display:flex;justify-content:center;align-items:center;gap:10px;font-weight:800;font-size:34px;letter-spacing:-1px;margin-bottom:18px}
+.hero .logo{width:32px;height:32px}
+.hero .dot{color:var(--pink)}
+
+.try{position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px;background:linear-gradient(180deg,#fff,#f6faf8);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.05);overflow:hidden;text-align:left;width:100%}
+.try:hover{border-color:var(--green)}
+.try .lbl{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:1px;color:var(--green)}
+.try .lbl i{width:7px;height:7px;border-radius:50%;background:var(--pink)}
+.try .q{font-size:13.5px;font-weight:500;margin-top:4px;line-height:1.4;transition:opacity .3s}
+.try .bar{position:absolute;left:0;bottom:0;height:2px;background:var(--pink);width:0}
+.try .bar.run{animation:fill 7s linear forwards}
+@keyframes fill{to{width:100%}}
+
+.tip{margin-top:12px;background:var(--tip);border:1px solid var(--tip-b);border-radius:10px;padding:10px 14px;font-size:12px;line-height:1.5}
+.tip .row{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.tip .b1{display:flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:12px}
+.tip .b2{background:none;border:0;color:var(--mut);font-size:12px}
+.tip input{flex:1;min-width:150px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
+
+#chat{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.msg{max-width:88%;padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap}
+.msg.u{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:#f1f4f2;border-bottom-left-radius:4px}
+.msg.a.typing{color:var(--mut);font-style:italic}
+.card{align-self:stretch;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;font-size:13px}
+.card .stats{display:flex;gap:16px;align-items:baseline}
+.card .stats b{font-size:22px;font-weight:800;color:var(--green-d)}
+.card .pts{color:var(--mut);font-size:12px;margin-top:4px;line-height:1.4}
+.card .acts{display:flex;gap:8px;margin-top:8px}
+.card .acts button,#routeBox .acts button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font-size:12px}
+.card .acts button.gpx,#routeBox .acts button.gpx{background:var(--green);color:#fff;border-color:var(--green)}
+
+.foot{padding:0 12px 10px}
+.composer{border:1px solid var(--line);border-radius:14px;padding:12px 14px 10px;background:#fff}
+.composer:focus-within{border-color:var(--green);box-shadow:0 0 0 3px var(--green-l)}
+.composer textarea{width:100%;border:0;outline:0;resize:none;font:inherit;font-size:14px;min-height:44px;max-height:140px;color:var(--ink)}
+.composer .row{display:flex;justify-content:space-between;align-items:center}
+.send{width:30px;height:30px;border-radius:50%;border:0;background:#e3e8e5;color:#fff;display:grid;place-items:center}
+.send.on{background:var(--green)}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:11px;margin:6px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.manual{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;border:1.5px solid var(--green);background:#fff;color:var(--green-d);border-radius:12px;padding:9px;font-weight:600;font-size:13.5px}
+.manual:hover,.manual.on{background:var(--green-l)}
+.disc{font-size:10.5px;color:var(--mut);text-align:center;margin-top:8px;line-height:1.4}
+.disc a{color:var(--ink);font-weight:600}
+
+#routeBox{display:none;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;background:#fafcfb}
+#routeBox.on{display:block}
+#routeBox .km{font-size:22px;font-weight:800;color:var(--green-d)}
+#routeBox .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.mode{display:flex;gap:4px;margin-top:6px}
+.mode button{flex:1;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px;font-size:12px}
+.mode button.on{background:var(--green);color:#fff;border-color:var(--green)}
+
+#toggle{position:fixed;top:50%;left:426px;transform:translateY(-50%);z-index:600;width:30px;height:30px;border-radius:8px;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);display:grid;place-items:center;transition:left .25s ease}
+body.collapsed #toggle{left:14px}
+.leaflet-control-zoom a{width:30px!important;height:30px!important;line-height:30px!important}
+.wp{width:22px;height:22px;border-radius:50%;background:var(--green);color:#fff;font:700 11px/22px "Plus Jakarta Sans",sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.home{width:26px;height:26px;border-radius:50%;background:var(--pink);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+
+@media (max-width:600px){
+  #panel{top:auto;left:0;right:0;bottom:0;width:100%;max-width:none;height:62vh;border-radius:16px 16px 0 0}
+  #panel.hidden{transform:translateY(calc(100% - 52px))}
+  #toggle{display:none}
+}
+</style>
 </head>
 <body>
-  <div id="map"></div>
+<div id="map"></div>
 
-  <div id="paneel">
-    <h1>🚴 Biking</h1>
-    <p class="hint">Klik op de kaart om start, tussenpunten en eindpunt te zetten. Versleep punten om de route aan te passen.</p>
+<button id="areaBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Toon routes in dit zoekgebied</button>
 
-    <label for="profiel">Type fiets</label>
-    <select id="profiel">
-      <option value="cycling-regular">Gewone fiets</option>
-      <option value="cycling-road">Koersfiets</option>
-      <option value="cycling-mountain">Mountainbike</option>
-      <option value="cycling-electric">Elektrische fiets</option>
-    </select>
-
-    <div class="stats">
-      <div class="stat"><b id="afstand">–</b><span>km</span></div>
-      <div class="stat"><b id="stijging">–</b><span>hoogtemeters</span></div>
-    </div>
-
-    <div class="knoppen">
-      <button id="wis">Wissen</button>
-      <button id="gpx" class="primair" disabled>GPX</button>
-    </div>
-    <div id="melding"></div>
+<aside id="panel">
+  <div class="top">
+    <button class="icon-btn" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="brand"><div class="logo" id="logoSmall"></div>Kronkel<span class="dot">.</span></div>
+    <div class="sp"></div>
+    <button class="new" id="newBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Nieuw</button>
+    <div class="avatar">CB</div>
   </div>
 
-  <script>
-    const map = new maplibregl.Map({
-      container: 'map',
-      style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [3.2, 51.1],
-      zoom: 9
-    });
-    map.addControl(new maplibregl.NavigationControl(), 'top-right');
-    map.addControl(new maplibregl.GeolocateControl(), 'top-right');
+  <div class="body" id="body">
+    <div id="intro">
+      <div class="eyebrow">KRONKEL · AI-ROUTEPLANNER</div>
+      <div class="hero"><div class="logo" id="logoBig"></div>Kronkel<span class="dot">.</span></div>
+      <button class="try" id="try"><div class="lbl"><i></i>PROBEER EENS</div><div class="q" id="tryQ"></div><div class="bar" id="tryBar"></div></button>
+      <div class="tip" id="tip">
+        Tip: bewaar je thuisadres, dan start de kaart bij jou en kan je gewoon "vanuit thuis" vragen. Hoeft niet, je kan altijd een plaats typen.
+        <div class="row" id="tipRow">
+          <button class="b1" id="saveHome"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8v10H3Z"/></svg>Thuisadres bewaren</button>
+          <button class="b2" id="noHome">Nee, bedankt</button>
+        </div>
+      </div>
+    </div>
+    <div id="chat"></div>
+  </div>
 
-    const markers = [];
-    let route = null;
-    const $ = id => document.getElementById(id);
+  <div class="foot">
+    <div class="composer">
+      <textarea id="input" rows="2" placeholder="Stel je vraag aan Kronkel"></textarea>
+      <div class="row">
+        <span></span>
+        <button class="send" id="send" aria-label="Verstuur"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
+    </div>
+    <div class="or">of</div>
+    <button class="manual" id="manual"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6"/></svg>Route handmatig aanmaken</button>
+    <div id="routeBox">
+      <div>Klik op de kaart om punten toe te voegen.</div>
+      <div class="mode" id="mode"><button data-m="cycling-regular" class="on">Fiets</button><button data-m="cycling-road">Koers</button><button data-m="cycling-mountain">MTB</button><button data-m="foot-walking">Wandel</button></div>
+      <div style="margin-top:8px"><span class="km" id="km">0,0 km</span> <span id="pts" style="color:var(--mut)">· 0 punten</span></div>
+      <div class="acts"><button id="undo">Ongedaan maken</button><button id="loop">Terug naar start</button><button id="clear">Wissen</button><button id="gpxManual" class="gpx" disabled>GPX</button></div>
+    </div>
+    <div class="disc">Kronkel is een AI-assistent en kan zich vergissen. Onderweg gaan de verkeersregels en de borden altijd voor.</div>
+  </div>
+</aside>
 
-    map.on('load', () => {
-      map.addSource('route', { type: 'geojson', data: leeg() });
-      map.addLayer({
-        id: 'route-rand', type: 'line', source: 'route',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': 8 }
-      });
-      map.addLayer({
-        id: 'route', type: 'line', source: 'route',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#1f7a4d', 'line-width': 5 }
-      });
-    });
+<button id="toggle" aria-label="Paneel in-/uitklappen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button>
 
-    map.on('click', e => {
-      if (markers.length >= 25) return melding('Maximaal 25 punten.');
-      voegPuntToe(e.lngLat);
-      berekenRoute();
-    });
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const LOGO='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="6" cy="18" r="2" fill="#fff"/><path d="M8 17c4-1 2-6 6-7s4-4 3-6"/><circle cx="17" cy="4" r="1.6" fill="#fff"/></svg>';
+$('logoSmall').innerHTML=LOGO;$('logoBig').innerHTML=LOGO;
 
-    function voegPuntToe(lngLat) {
-      const m = new maplibregl.Marker({ draggable: true, color: '#1f7a4d' })
-        .setLngLat(lngLat).addTo(map);
-      m.on('dragend', berekenRoute);
-      m.getElement().addEventListener('click', ev => {   // klik op punt = verwijderen
-        ev.stopPropagation();
-        m.remove();
-        markers.splice(markers.indexOf(m), 1);
-        kleurMarkers();
-        berekenRoute();
-      });
-      markers.push(m);
-      kleurMarkers();
+/* Kaart */
+const map=L.map('map',{zoomControl:false}).setView([51.1,3.2],9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap-bijdragers'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.control.scale({position:'bottomright',imperial:false}).addTo(map);
+const padding=()=>window.innerWidth>600&&!$('panel').classList.contains('hidden')?{paddingTopLeft:[440,40],paddingBottomRight:[40,40]}:{padding:[30,30]};
+
+$('toggle').onclick=()=>{$('panel').classList.toggle('hidden');document.body.classList.toggle('collapsed')};
+
+/* Roterende suggesties */
+const tries=[
+ 'Fietstocht van 60 km vanuit Gent',
+ 'Wandeling van 10 km rond Oostkamp',
+ 'Fietsroute van Brugge naar Knokke via Damme',
+ 'Koersrit van 80 km vanuit Ruddervoorde',
+ 'Mountainbikeronde van 30 km in het Heuvelland vanuit Kemmel'];
+let ti=0;
+function showTry(){const q=$('tryQ');q.style.opacity=0;setTimeout(()=>{q.textContent='“'+tries[ti]+'”';q.style.opacity=1},200);const b=$('tryBar');b.classList.remove('run');void b.offsetWidth;b.classList.add('run')}
+showTry();
+const tryTimer=setInterval(()=>{ti=(ti+1)%tries.length;showTry()},7000);
+$('try').onclick=()=>{$('input').value=tries[ti];updSend();$('input').focus()};
+
+/* Thuisadres */
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let homeMarker=null,home=null;
+function placeHome(lat,lon,label){
+  home={lat,lon,label};
+  if(homeMarker)homeMarker.remove();
+  homeMarker=L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="home"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6"><path d="M3 11 12 3l9 8v10H3Z"/></svg></div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindTooltip('Thuis: '+label);
+  map.setView([lat,lon],12);
+}
+const saved=store.get('home');
+if(saved){try{const h=JSON.parse(saved);placeHome(h.lat,h.lon,h.label)}catch(e){}$('tip').remove()}
+else if(store.get('noHome'))$('tip').remove();
+$('noHome')&&($('noHome').onclick=()=>{store.set('noHome','1');$('tip').remove()});
+$('saveHome')&&($('saveHome').onclick=()=>{
+  const row=$('tipRow');
+  row.innerHTML='<input id="homeIn" placeholder="Straat, nummer, gemeente"><button class="b1" id="homeOk">Bewaar</button>';
+  $('homeIn').focus();
+  const go=async()=>{
+    const q=$('homeIn').value.trim();if(!q)return;
+    $('homeOk').textContent='Zoeken…';
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+      const d=await r.json();
+      if(!d.length){$('homeOk').textContent='Niet gevonden';return}
+      const h={lat:+d[0].lat,lon:+d[0].lon,label:q};
+      store.set('home',JSON.stringify(h));placeHome(h.lat,h.lon,q);$('tip').remove();
+    }catch(e){$('homeOk').textContent='Geen verbinding'}
+  };
+  $('homeOk').onclick=go;$('homeIn').onkeydown=e=>{if(e.key==='Enter')go()};
+});
+
+/* Hulp: route tekenen, km, GPX */
+const fmtKm=m=>(m/1000).toFixed(1).replace('.',',')+' km';
+function routeStats(f){return{dist:f?.properties?.summary?.distance||0,asc:Math.round(f?.properties?.ascent||0)}}
+function downloadGpx(f,naam){
+  const pts=f.geometry.coordinates.map(([lon,lat,ele])=>'      <trkpt lat="'+lat+'" lon="'+lon+'">'+(ele!=null?'<ele>'+ele+'</ele>':'')+'</trkpt>').join('\n');
+  const gpx='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Kronkel" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>'+naam+'</name>\n    <trkseg>\n'+pts+'\n    </trkseg>\n  </trk>\n</gpx>';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([gpx],{type:'application/gpx+xml'}));
+  a.download=naam.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.gpx';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* AI-route op de kaart */
+let aiLine=null,aiMarkers=[];
+function clearAi(){if(aiLine){aiLine.remove();aiLine=null}aiMarkers.forEach(m=>m.remove());aiMarkers=[]}
+function showAiRoute(f){
+  clearAi();
+  const ll=f.geometry.coordinates.map(c=>[c[1],c[0]]);
+  aiLine=L.polyline(ll,{color:'#1f8a5b',weight:5,opacity:.9}).addTo(map);
+  (f.properties.punten||[]).forEach((p,i)=>aiMarkers.push(L.marker([p.coord[1],p.coord[0]],{icon:L.divIcon({className:'',html:'<div class="wp">'+(i+1)+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(map).bindTooltip(p.label)));
+  map.fitBounds(aiLine.getBounds(),padding());
+}
+
+/* Chat */
+const inp=$('input');
+let history=[],busy=false;
+function updSend(){$('send').classList.toggle('on',inp.value.trim().length>0)}
+inp.oninput=()=>{updSend();inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,140)+'px'};
+inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('send').onclick=send;
+function scrollDown(){$('body').scrollTop=$('body').scrollHeight}
+function addMsg(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);scrollDown();return d}
+function addRouteCard(f){
+  const {dist,asc}=routeStats(f);
+  const d=document.createElement('div');d.className='card';
+  const namen=(f.properties.punten||[]).map(p=>p.label).join(' → ');
+  d.innerHTML='<div class="stats"><div><b></b> </div><div><b></b> hm</div></div><div class="pts"></div><div class="acts"><button class="gpx">GPX downloaden</button><button class="show">Toon op kaart</button></div>';
+  const b=d.querySelectorAll('b');b[0].textContent=fmtKm(dist);b[1].textContent=asc;
+  d.querySelector('.pts').textContent=namen;
+  d.querySelector('.gpx').onclick=()=>downloadGpx(f,'Kronkel route');
+  d.querySelector('.show').onclick=()=>showAiRoute(f);
+  $('chat').appendChild(d);scrollDown();
+}
+
+async function askAI(){
+  const c=map.getCenter();
+  const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({messages:history,home,center:{lat:c.lat,lon:c.lng}})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Kronkel is even niet bereikbaar');
+  return d;
+}
+async function send(){
+  const t=inp.value.trim();if(!t||busy)return;
+  busy=true;
+  $('intro').style.display='none';clearInterval(tryTimer);
+  addMsg(t,'u');history.push({role:'user',content:t});
+  inp.value='';updSend();inp.style.height='auto';
+  const typing=addMsg('Kronkel denkt na…','a typing');
+  try{
+    const d=await askAI();
+    typing.classList.remove('typing');typing.textContent=d.reply||'Hier is je route.';
+    let mem=d.reply||'';
+    if(d.route){
+      const {dist,asc}=routeStats(d.route);
+      mem+=' [Route berekend: '+fmtKm(dist)+', '+asc+' hm, via '+(d.route.properties.punten||[]).map(p=>p.label).join(' → ')+']';
+      addRouteCard(d.route);showAiRoute(d.route);
     }
+    history.push({role:'assistant',content:mem});
+  }catch(e){
+    typing.classList.remove('typing');typing.textContent='Sorry, er ging iets mis: '+e.message;
+    history.pop();
+  }
+  busy=false;
+}
+$('newBtn').onclick=()=>{$('chat').innerHTML='';history=[];$('intro').style.display='';clearAi();clearRoute()};
 
-    function kleurMarkers() {
-      markers.forEach((m, i) => {
-        const kleur = i === 0 ? '#1f7a4d' : i === markers.length - 1 ? '#b3261e' : '#555';
-        m.getElement().querySelectorAll('path')[0]?.setAttribute('fill', kleur);
-      });
-    }
+/* Handmatige route */
+let manualOn=false,wps=[],wpMarkers=[],line=null,mode='cycling-regular',manualRoute=null;
+$('manual').onclick=()=>{manualOn=!manualOn;$('manual').classList.toggle('on',manualOn);$('routeBox').classList.toggle('on',manualOn);map.getContainer().style.cursor=manualOn?'crosshair':''};
+$('mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('mode').children].forEach(x=>x.classList.toggle('on',x===b));drawRoute()};
+map.on('click',e=>{if(!manualOn||wps.length>=25)return;wps.push(e.latlng);drawRoute()});
+$('undo').onclick=()=>{wps.pop();drawRoute()};
+$('loop').onclick=()=>{if(wps.length>1&&wps.length<25){wps.push(wps[0]);drawRoute()}};
+$('clear').onclick=clearRoute;
+$('gpxManual').onclick=()=>manualRoute&&downloadGpx(manualRoute,'Kronkel eigen route');
+function clearRoute(){wps=[];drawRoute()}
+let reqId=0;
+async function drawRoute(){
+  wpMarkers.forEach(m=>m.remove());wpMarkers=wps.map((p,i)=>L.marker(p,{icon:L.divIcon({className:'',html:'<div class="wp">'+(i+1)+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(map));
+  $('pts').textContent='· '+wps.length+' punten';
+  if(line){line.remove();line=null}
+  manualRoute=null;$('gpxManual').disabled=true;
+  if(wps.length<2){$('km').textContent='0,0 km';return}
+  const id=++reqId;
+  let coords=wps.map(p=>[p.lat,p.lng]),dist=0;
+  try{
+    const r=await fetch('/api/route',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({profile:mode,coordinates:wps.map(p=>[p.lng,p.lat])})});
+    const d=await r.json();
+    if(id!==reqId)return;
+    if(d.route){manualRoute=d.route;coords=d.route.geometry.coordinates.map(c=>[c[1],c[0]]);dist=routeStats(d.route).dist;$('gpxManual').disabled=false}
+  }catch(e){}
+  if(id!==reqId)return;
+  if(!dist)for(let i=1;i<wps.length;i++)dist+=map.distance(wps[i-1],wps[i]);
+  line=L.polyline(coords,{color:'#1f8a5b',weight:5,opacity:.9}).addTo(map);
+  $('km').textContent=fmtKm(dist);
+}
 
-    async function berekenRoute() {
-      melding('');
-      if (markers.length < 2) return toonRoute(null);
-      const coordinates = markers.map(m => { const p = m.getLngLat(); return [p.lng, p.lat]; });
-      try {
-        const res = await fetch('/api/route', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ coordinates, profile: $('profiel').value })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || data.error || 'Route berekenen mislukt');
-        toonRoute(data.features[0]);
-      } catch (err) {
-        toonRoute(null);
-        melding(err.message);
-      }
-    }
-
-    function toonRoute(feature) {
-      route = feature;
-      map.getSource('route')?.setData(feature ? { type: 'FeatureCollection', features: [feature] } : leeg());
-      const s = feature?.properties?.summary;
-      $('afstand').textContent = s ? (s.distance / 1000).toFixed(1) : '–';
-      $('stijging').textContent = feature ? Math.round(feature.properties.ascent || 0) : '–';
-      $('gpx').disabled = !feature;
-    }
-
-    $('profiel').addEventListener('change', berekenRoute);
-
-    $('wis').addEventListener('click', () => {
-      markers.forEach(m => m.remove());
-      markers.length = 0;
-      toonRoute(null);
-      melding('');
-    });
-
-    $('gpx').addEventListener('click', () => {
-      if (!route) return;
-      const pts = route.geometry.coordinates.map(([lon, lat, ele]) =>
-        `      <trkpt lat="${lat}" lon="${lon}">${ele != null ? `<ele>${ele}</ele>` : ''}</trkpt>`).join('\n');
-      const gpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Biking" xmlns="http://www.topografix.com/GPX/1/1">
-  <trk>
-    <name>Biking route</name>
-    <trkseg>
-${pts}
-    </trkseg>
-  </trk>
-</gpx>`;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
-      a.download = 'biking-route.gpx';
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-
-    function leeg() { return { type: 'FeatureCollection', features: [] }; }
-    function melding(t) { $('melding').textContent = t; }
-  </script>
+/* Zoekgebied (nog geen routedatabank) */
+$('areaBtn').onclick=()=>{$('intro').style.display='none';addMsg('Toon routes in dit zoekgebied','u');addMsg('Een catalogus met bestaande routes komt in een volgende stap. Vraag me intussen gerust een route op maat.','a')};
+}
+</script>
 </body>
 </html>
