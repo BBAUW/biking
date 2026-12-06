@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biking – routeplanner</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    #paneel {
+      position: absolute; top: 12px; left: 12px; z-index: 1; width: 260px;
+      background: white; padding: 14px 16px; border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.18);
+    }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    .hint { margin: 0 0 12px; font-size: 13px; color: #555; }
+    label { font-size: 13px; color: #333; }
+    select { width: 100%; margin: 4px 0 12px; padding: 6px; font-size: 14px; }
+    .stats { display: flex; gap: 12px; margin-bottom: 12px; }
+    .stat { flex: 1; background: #f3f5f7; border-radius: 8px; padding: 8px; text-align: center; }
+    .stat b { display: block; font-size: 18px; }
+    .stat span { font-size: 12px; color: #666; }
+    .knoppen { display: flex; gap: 8px; }
+    button { flex: 1; padding: 8px; font-size: 14px; border-radius: 8px; border: 1px solid #ccc; background: white; cursor: pointer; }
+    button.primair { background: #1f7a4d; color: white; border-color: #1f7a4d; }
+    button:disabled { opacity: .45; cursor: default; }
+    #melding { font-size: 13px; color: #b3261e; min-height: 16px; margin-top: 8px; }
+    @media (max-width: 600px) {
+      #paneel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="paneel">
+    <h1>🚴 Biking</h1>
+    <p class="hint">Klik op de kaart om start, tussenpunten en eindpunt te zetten. Versleep punten om de route aan te passen.</p>
+
+    <label for="profiel">Type fiets</label>
+    <select id="profiel">
+      <option value="cycling-regular">Gewone fiets</option>
+      <option value="cycling-road">Koersfiets</option>
+      <option value="cycling-mountain">Mountainbike</option>
+      <option value="cycling-electric">Elektrische fiets</option>
+    </select>
+
+    <div class="stats">
+      <div class="stat"><b id="afstand">–</b><span>km</span></div>
+      <div class="stat"><b id="stijging">–</b><span>hoogtemeters</span></div>
+    </div>
+
+    <div class="knoppen">
+      <button id="wis">Wissen</button>
+      <button id="gpx" class="primair" disabled>GPX</button>
+    </div>
+    <div id="melding"></div>
+  </div>
+
+  <script>
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [3.2, 51.1],
+      zoom: 9
+    });
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    map.addControl(new maplibregl.GeolocateControl(), 'top-right');
+
+    const markers = [];
+    let route = null;
+    const $ = id => document.getElementById(id);
+
+    map.on('load', () => {
+      map.addSource('route', { type: 'geojson', data: leeg() });
+      map.addLayer({
+        id: 'route-rand', type: 'line', source: 'route',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 8 }
+      });
+      map.addLayer({
+        id: 'route', type: 'line', source: 'route',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#1f7a4d', 'line-width': 5 }
+      });
+    });
+
+    map.on('click', e => {
+      if (markers.length >= 25) return melding('Maximaal 25 punten.');
+      voegPuntToe(e.lngLat);
+      berekenRoute();
+    });
+
+    function voegPuntToe(lngLat) {
+      const m = new maplibregl.Marker({ draggable: true, color: '#1f7a4d' })
+        .setLngLat(lngLat).addTo(map);
+      m.on('dragend', berekenRoute);
+      m.getElement().addEventListener('click', ev => {   // klik op punt = verwijderen
+        ev.stopPropagation();
+        m.remove();
+        markers.splice(markers.indexOf(m), 1);
+        kleurMarkers();
+        berekenRoute();
+      });
+      markers.push(m);
+      kleurMarkers();
+    }
+
+    function kleurMarkers() {
+      markers.forEach((m, i) => {
+        const kleur = i === 0 ? '#1f7a4d' : i === markers.length - 1 ? '#b3261e' : '#555';
+        m.getElement().querySelectorAll('path')[0]?.setAttribute('fill', kleur);
+      });
+    }
+
+    async function berekenRoute() {
+      melding('');
+      if (markers.length < 2) return toonRoute(null);
+      const coordinates = markers.map(m => { const p = m.getLngLat(); return [p.lng, p.lat]; });
+      try {
+        const res = await fetch('/api/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ coordinates, profile: $('profiel').value })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || data.error || 'Route berekenen mislukt');
+        toonRoute(data.features[0]);
+      } catch (err) {
+        toonRoute(null);
+        melding(err.message);
+      }
+    }
+
+    function toonRoute(feature) {
+      route = feature;
+      map.getSource('route')?.setData(feature ? { type: 'FeatureCollection', features: [feature] } : leeg());
+      const s = feature?.properties?.summary;
+      $('afstand').textContent = s ? (s.distance / 1000).toFixed(1) : '–';
+      $('stijging').textContent = feature ? Math.round(feature.properties.ascent || 0) : '–';
+      $('gpx').disabled = !feature;
+    }
+
+    $('profiel').addEventListener('change', berekenRoute);
+
+    $('wis').addEventListener('click', () => {
+      markers.forEach(m => m.remove());
+      markers.length = 0;
+      toonRoute(null);
+      melding('');
+    });
+
+    $('gpx').addEventListener('click', () => {
+      if (!route) return;
+      const pts = route.geometry.coordinates.map(([lon, lat, ele]) =>
+        `      <trkpt lat="${lat}" lon="${lon}">${ele != null ? `<ele>${ele}</ele>` : ''}</trkpt>`).join('\n');
+      const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Biking" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Biking route</name>
+    <trkseg>
+${pts}
+    </trkseg>
+  </trk>
+</gpx>`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+      a.download = 'biking-route.gpx';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    function leeg() { return { type: 'FeatureCollection', features: [] }; }
+    function melding(t) { $('melding').textContent = t; }
+  </script>
+</body>
+</html>
